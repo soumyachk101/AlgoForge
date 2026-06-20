@@ -1,0 +1,123 @@
+// AlgoForge Prisma schema (PostgreSQL)
+// Auth: JWT-based — Account/Session tables omitted in favor of stateless auth.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum SubmissionStatus {
+  PENDING
+  RUNNING
+  ACCEPTED
+  WRONG_ANSWER
+  RUNTIME_ERROR
+  TIME_LIMIT_EXCEEDED
+  COMPILE_ERROR
+}
+
+model User {
+  id          String   @id @default(cuid())
+  email       String   @unique
+  username    String   @unique
+  passwordHash String
+  name        String?
+  avatarUrl   String?
+  bio         String?
+  rating      Int      @default(1200)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  submissions   Submission[]
+  solvedProblems SolvedProblem[]
+  comments      Comment[]
+}
+
+model Problem {
+  id          String     @id @default(cuid())
+  slug        String     @unique
+  title       String
+  difficulty  Difficulty
+  tags        String[]
+  description String
+  constraints String?
+  examples    Json
+  // starter code per supported language
+  starterCode Json
+  // accepted solutions per language (used as a reference, never shown to user)
+  solutions   Json
+  // hidden test cases
+  testCases   Json
+  timeLimitMs Int        @default(2000)
+  memoryLimitMb Int      @default(256)
+  acceptance  Float      @default(0)
+  points      Int        @default(100)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  submissions    Submission[]
+  solvedBy       SolvedProblem[]
+  comments       Comment[]
+
+  @@index([difficulty])
+  @@index([slug])
+}
+
+model Submission {
+  id        String           @id @default(cuid())
+  userId    String
+  problemId String
+  language  String
+  code      String
+  status    SubmissionStatus @default(PENDING)
+  runtimeMs Int?
+  memoryKb  Int?
+  output    String?
+  error     String?
+  createdAt DateTime         @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  problem Problem @relation(fields: [problemId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([problemId])
+  @@index([createdAt])
+}
+
+model SolvedProblem {
+  id          String   @id @default(cuid())
+  userId      String
+  problemId   String
+  bestRuntimeMs Int?
+  attempts    Int      @default(0)
+  solvedAt    DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  problem Problem @relation(fields: [problemId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, problemId])
+  @@index([userId])
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  userId    String
+  problemId String
+  body      String
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  problem Problem @relation(fields: [problemId], references: [id], onDelete: Cascade)
+
+  @@index([problemId])
+}
